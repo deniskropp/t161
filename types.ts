@@ -22,6 +22,7 @@ export interface PlaybookSection {
     subsections: {
         title: string;
         content: string;
+        details?: string; // Extended content for interactive views
     }[];
 }
 

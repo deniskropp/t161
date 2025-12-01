@@ -8,19 +8,23 @@ export const PLAYBOOK_CONTENT: PlaybookSection[] = [
         subsections: [
             {
                 title: "1.1 Multi-Agent Architecture",
-                content: "Design AI tutors as ensembles of specialized agents with explicit roles (e.g., content delivery, student modeling). Enable dynamic coordination to adapt strategies in real-time."
+                content: "Design AI tutors as ensembles of specialized agents with explicit roles (e.g., content delivery, student modeling). Enable dynamic coordination to adapt strategies in real-time.",
+                details: "Example: The 'Content Curator' fetches relevant articles via RAG, while the 'Pedagogical Adversary' challenges the student's assumptions. These are coordinated by the 'Orchestrator' which ensures the debate remains productive and aligned with learning goals, rather than chaotic."
             },
             {
                 title: "1.2 Adaptive Personalization",
-                content: "Continuously model learner profiles using semantic telemetry. Tailor content difficulty, pacing, and modality to individual needs."
+                content: "Continuously model learner profiles using semantic telemetry. Tailor content difficulty, pacing, and modality to individual needs.",
+                details: "Deep Dive: By analyzing response latency and error patterns (e.g., 'near-miss' vs. 'fundamental misunderstanding'), the system distinguishes between carelessness and knowledge gaps. It then dynamically adjusts the Zone of Proximal Development (ZPD) for the very next interaction."
             },
             {
                 title: "1.3 Meta-Cognitive Orchestration",
-                content: "Implement higher-level agents that monitor and regulate lower-level tutoring agents. Use recursive synthesis to refine workflows."
+                content: "Implement higher-level agents that monitor and regulate lower-level tutoring agents. Use recursive synthesis to refine workflows.",
+                details: "Mechanism: This functions as the 'Teacher's Inner Monologue'. It doesn't speak to the student. Instead, it observes the Tutor agent and whispers instructions like 'The student is frustrated; switch strategy from Socratic Questioning to Direct Instruction' or 'Engagement is dropping; inject a gamified challenge'."
             },
             {
                 title: "1.4 Ethical and Transparent AI",
-                content: "Embed fairness, accountability, and transparency. Provide explainable AI outputs to learners and educators."
+                content: "Embed fairness, accountability, and transparency. Provide explainable AI outputs to learners and educators.",
+                details: "Implementation: Every tutor response includes a hidden 'Reasoning Trace' and confidence score. If the AI is unsure, it explicitly flags the uncertainty to the student. Educators can view a 'Decision Log' to see exactly why the AI chose a specific feedback style."
             }
         ]
     },
