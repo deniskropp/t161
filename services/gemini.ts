@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { TelemetryPoint, LearnerProfile } from '../types';
+import { TelemetryPoint, LearnerProfile, Strategy } from '../types';
 
 const apiKey = process.env.API_KEY || '';
 const ai = new GoogleGenAI({ apiKey });
@@ -33,6 +33,7 @@ export const analyzeInteraction = async (
         return {
             understanding: 50 + Math.random() * 20,
             engagement: 60 + Math.random() * 20,
+            cognitiveLoad: 40 + Math.random() * 30,
             analysis: "Simulation mode: API Key missing."
         };
     }
@@ -47,7 +48,8 @@ export const analyzeInteraction = async (
         Assess:
         1. Student Understanding (0-100)
         2. Engagement Level (0-100)
-        3. Brief meta-analysis of the interaction dynamics (max 1 sentence).
+        3. Cognitive Load (0-100) - Estimate mental effort required. High load = confusion/overwhelmed.
+        4. Brief meta-analysis of the interaction dynamics (max 1 sentence).
 
         Return JSON only.
         `;
@@ -62,9 +64,10 @@ export const analyzeInteraction = async (
                     properties: {
                         understanding: { type: Type.NUMBER },
                         engagement: { type: Type.NUMBER },
+                        cognitiveLoad: { type: Type.NUMBER },
                         analysis: { type: Type.STRING }
                     },
-                    required: ["understanding", "engagement", "analysis"]
+                    required: ["understanding", "engagement", "cognitiveLoad", "analysis"]
                 }
             }
         });
@@ -73,6 +76,7 @@ export const analyzeInteraction = async (
         return {
             understanding: json.understanding || 50,
             engagement: json.engagement || 50,
+            cognitiveLoad: json.cognitiveLoad || 50,
             analysis: json.analysis || "Analysis pending..."
         };
 
@@ -81,6 +85,7 @@ export const analyzeInteraction = async (
         return {
             understanding: 50,
             engagement: 50,
+            cognitiveLoad: 50,
             analysis: "System analysis failed."
         };
     }
@@ -166,6 +171,71 @@ export const generateLearnerProfile = async (
             strengths: [],
             summary: "Profile generation failed.",
             goals: []
+        };
+    }
+};
+
+export const evolveStrategy = async (
+    historyContext: string,
+    currentProfile: LearnerProfile | null,
+    currentGeneration: number
+): Promise<Strategy> => {
+    if (!apiKey) {
+        return {
+            name: "Adaptive Heuristic v" + (currentGeneration + 1),
+            description: "Simulated strategy evolution based on local heuristics.",
+            reasoning: "Engagement metrics suggest a need for practical examples.",
+            generation: currentGeneration + 1
+        };
+    }
+
+    try {
+        const prompt = `
+        You are the Meta-Orchestrator. The current tutoring generation is ${currentGeneration}.
+        Based on the history and learner profile, evolve the tutoring strategy to Generation ${currentGeneration + 1}.
+
+        History: ${historyContext.slice(-1000)}
+        Profile: ${JSON.stringify(currentProfile)}
+
+        Determine:
+        1. New Strategy Name (e.g., "Socratic Deep-Dive", "Visual Analogy Mapping", "Fast-Paced Drill").
+        2. Description (1 sentence instruction for the Tutor agent).
+        3. Reasoning (Why this change is needed based on telemetry/profile).
+
+        Return JSON only.
+        `;
+
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                        name: { type: Type.STRING },
+                        description: { type: Type.STRING },
+                        reasoning: { type: Type.STRING }
+                    },
+                    required: ["name", "description", "reasoning"]
+                }
+            }
+        });
+
+        const json = JSON.parse(response.text || "{}");
+        return {
+            name: json.name || "Refined Standard",
+            description: json.description || "Continue with current approach but monitor closely.",
+            reasoning: json.reasoning || "Incremental improvement.",
+            generation: currentGeneration + 1
+        };
+
+    } catch (error) {
+        return {
+            name: "Fallback Maintenance",
+            description: "Maintain current parameters due to analysis error.",
+            reasoning: "System error prevented evolution.",
+            generation: currentGeneration
         };
     }
 };

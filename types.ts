@@ -31,12 +31,14 @@ export interface ChatMessage {
     text: string;
     timestamp: number;
     agent?: AgentRole;
+    isThought?: boolean; // New: For displaying internal agent monologue
 }
 
 export interface TelemetryPoint {
     timestamp: string;
     understanding: number;
     engagement: number;
+    cognitiveLoad: number; // New: Metric for Gen 3
     event: string;
 }
 
@@ -53,4 +55,11 @@ export interface LearnerProfile {
     strengths: string[];
     summary: string;
     goals: string[];
+}
+
+export interface Strategy {
+    name: string;
+    description: string;
+    reasoning: string;
+    generation: number;
 }
