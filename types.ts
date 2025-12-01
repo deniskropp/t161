@@ -1,8 +1,19 @@
+
 export enum AgentRole {
     CURATOR = 'Content Curator',
     TUTOR = 'Tutor',
     ORCHESTRATOR = 'Meta-Orchestrator',
     ANALYST = 'Analyst'
+}
+
+export enum SessionPhase {
+    PRIMING = 'Pre-session Priming',
+    WARMUP = 'Warmup & Alignment',
+    LOOP = 'Micro-cycle Loop',
+    ADAPTATION = 'Adaptation Window',
+    CONSOLIDATION = 'Consolidation',
+    CLOSURE = 'Closure',
+    REFLECTION = 'Post-session Reflection'
 }
 
 export interface PlaybookSection {
@@ -41,4 +52,5 @@ export interface LearnerProfile {
     pace: 'Fast' | 'Moderate' | 'Slow';
     strengths: string[];
     summary: string;
+    goals: string[];
 }

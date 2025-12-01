@@ -1,3 +1,4 @@
+
 import { PlaybookSection } from './types';
 
 export const PLAYBOOK_CONTENT: PlaybookSection[] = [
@@ -38,6 +39,10 @@ export const PLAYBOOK_CONTENT: PlaybookSection[] = [
             {
                 title: "2.3 Semantic Telemetry",
                 content: "Collect multi-modal data: text, quiz results, emotional cues. Use semantic analysis for insights."
+            },
+            {
+                title: "2.4 Meta-Temporal Phases",
+                content: "Explicitly structure sessions: Priming (Plan), Warmup (Alignment), Micro-cycle Loops (Learning), Adaptation Windows (Refinement), Consolidation (Review), Closure, and Reflection."
             }
         ]
     },

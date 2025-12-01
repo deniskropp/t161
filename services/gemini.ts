@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import { TelemetryPoint, LearnerProfile } from '../types';
 
@@ -116,7 +117,8 @@ export const generateLearnerProfile = async (
             learningStyle: "Visual",
             pace: "Moderate",
             strengths: ["Basic definitions", "Engagement"],
-            summary: "Simulation mode: Profile unavailable without API key."
+            summary: "Simulation mode: Profile unavailable without API key.",
+            goals: ["Master the core concepts", "Complete the introductory module"]
         };
     }
 
@@ -131,6 +133,7 @@ export const generateLearnerProfile = async (
         3. pace (string): "Fast", "Moderate", or "Slow".
         4. strengths (array of strings): Concepts the student grasped well.
         5. summary (string): A brief 1-sentence behavioral description.
+        6. goals (array of strings): Specific learning objectives or targets inferred from the conversation.
         `;
 
         const response = await ai.models.generateContent({
@@ -145,9 +148,10 @@ export const generateLearnerProfile = async (
                         learningStyle: { type: Type.STRING },
                         pace: { type: Type.STRING, enum: ["Fast", "Moderate", "Slow"] },
                         strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
-                        summary: { type: Type.STRING }
+                        summary: { type: Type.STRING },
+                        goals: { type: Type.ARRAY, items: { type: Type.STRING } }
                     },
-                    required: ["knowledgeGaps", "learningStyle", "pace", "strengths", "summary"]
+                    required: ["knowledgeGaps", "learningStyle", "pace", "strengths", "summary", "goals"]
                 }
             }
         });
@@ -160,7 +164,8 @@ export const generateLearnerProfile = async (
             learningStyle: "Unknown",
             pace: "Moderate",
             strengths: [],
-            summary: "Profile generation failed."
+            summary: "Profile generation failed.",
+            goals: []
         };
     }
 };

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { 
     BookOpen, 
@@ -15,10 +16,14 @@ import {
     Layers,
     AlertTriangle,
     CheckCircle2,
-    Gauge
+    Gauge,
+    Hourglass,
+    Flag,
+    RotateCcw,
+    Target
 } from 'lucide-react';
 import { PLAYBOOK_CONTENT } from './constants';
-import { AgentRole, ChatMessage, TelemetryPoint, LearnerProfile } from './types';
+import { AgentRole, ChatMessage, TelemetryPoint, LearnerProfile, SessionPhase } from './types';
 import { createTutorSession, analyzeInteraction, orchestratePlan, generateLearnerProfile } from './services/gemini';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
@@ -122,6 +127,20 @@ const LearnerProfileCard = ({ profile }: { profile: LearnerProfile | null }) => 
 
             <div>
                 <div className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Target className="w-3.5 h-3.5 text-blue-500" /> Active Learning Goals
+                </div>
+                <div className="space-y-2">
+                    {profile.goals && profile.goals.length > 0 ? profile.goals.map((g, i) => (
+                        <div key={i} className="flex items-center gap-2 text-xs text-blue-300/80 bg-blue-500/5 p-2 rounded border border-blue-500/10">
+                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></div>
+                            {g}
+                        </div>
+                    )) : <span className="text-slate-600 text-xs italic">No specific goals detected.</span>}
+                </div>
+            </div>
+
+            <div>
+                <div className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-3 flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Detected Strengths
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -150,9 +169,68 @@ const LearnerProfileCard = ({ profile }: { profile: LearnerProfile | null }) => 
     );
 };
 
+const PhaseIndicator = ({ currentPhase }: { currentPhase: SessionPhase }) => {
+    const phases = [
+        SessionPhase.PRIMING,
+        SessionPhase.WARMUP,
+        SessionPhase.LOOP,
+        SessionPhase.CLOSURE,
+        SessionPhase.REFLECTION
+    ];
+
+    const getCurrentIndex = () => {
+        // Map intermediate states like ADAPTATION/CONSOLIDATION to LOOP or adjacent phases for visualization
+        if (currentPhase === SessionPhase.ADAPTATION || currentPhase === SessionPhase.CONSOLIDATION) return 2;
+        return phases.indexOf(currentPhase);
+    };
+
+    const currentIndex = getCurrentIndex();
+
+    return (
+        <div className="w-full bg-slate-900 border-b border-slate-800 p-4">
+            <div className="flex items-center justify-between max-w-3xl mx-auto relative">
+                {/* Progress Line */}
+                <div className="absolute left-0 right-0 top-1/2 h-0.5 bg-slate-800 -z-10"></div>
+                <div className="absolute left-0 top-1/2 h-0.5 bg-blue-500 -z-10 transition-all duration-500" style={{ width: `${(currentIndex / (phases.length - 1)) * 100}%` }}></div>
+
+                {phases.map((phase, idx) => {
+                    const isActive = idx === currentIndex;
+                    const isPast = idx < currentIndex;
+                    
+                    // Special display handling for the dynamic middle phase
+                    let displayLabel = phase === SessionPhase.LOOP && currentPhase === SessionPhase.ADAPTATION ? 'Adaptation' : 
+                                       phase === SessionPhase.LOOP && currentPhase === SessionPhase.CONSOLIDATION ? 'Consolidation' : 
+                                       phase;
+
+                    // Shorten labels for display
+                    if (displayLabel === SessionPhase.PRIMING) displayLabel = "Priming";
+                    if (displayLabel === SessionPhase.WARMUP) displayLabel = "Warmup";
+                    if (displayLabel === SessionPhase.LOOP) displayLabel = "Learning Loop";
+                    if (displayLabel === SessionPhase.CLOSURE) displayLabel = "Closure";
+                    if (displayLabel === SessionPhase.REFLECTION) displayLabel = "Reflection";
+
+                    return (
+                        <div key={phase} className="flex flex-col items-center gap-2 bg-slate-900 px-2">
+                            <div className={`w-3 h-3 rounded-full border-2 transition-all duration-300 ${
+                                isActive ? 'bg-blue-500 border-blue-500 scale-125' : 
+                                isPast ? 'bg-blue-500 border-blue-500' : 'bg-slate-900 border-slate-700'
+                            }`}></div>
+                            <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors duration-300 ${
+                                isActive ? 'text-blue-400' : isPast ? 'text-slate-500' : 'text-slate-700'
+                            }`}>
+                                {displayLabel}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};
+
 const PrototypeView = () => {
     const [topic, setTopic] = useState('');
-    const [started, setStarted] = useState(false);
+    const [phase, setPhase] = useState<SessionPhase>(SessionPhase.PRIMING);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
@@ -176,11 +254,13 @@ const PrototypeView = () => {
 
     useEffect(() => {
         scrollToBottom();
-    }, [messages]);
+    }, [messages, phase]);
 
     const handleStart = async () => {
         if (!topic.trim()) return;
-        setStarted(true);
+        
+        // Transition: PRIMING -> WARMUP
+        setPhase(SessionPhase.WARMUP);
         
         // 1. Orchestrator Plan
         setAgents(prev => ({ ...prev, [AgentRole.ORCHESTRATOR]: 'active' }));
@@ -207,15 +287,22 @@ const PrototypeView = () => {
         }]);
     };
 
-    const handleSend = async () => {
-        if (!input.trim() || !chatSession.current) return;
+    const handleSend = async (manualPhaseOverride?: SessionPhase) => {
+        const textToSend = input.trim();
+        if (!textToSend && !manualPhaseOverride) return; // Allow empty input if just triggering phase change like 'Consolidation'
+        
+        // Phase Logic: WARMUP -> LOOP on first user interaction
+        if (phase === SessionPhase.WARMUP) {
+            setPhase(SessionPhase.LOOP);
+        }
 
         const userMsg: ChatMessage = {
             id: Date.now().toString(),
             role: 'user',
-            text: input,
+            text: textToSend || (manualPhaseOverride === SessionPhase.CONSOLIDATION ? "Please summarize what we've learned so far." : "Goodbye"),
             timestamp: Date.now()
         };
+        
         setMessages(prev => [...prev, userMsg]);
         setInput('');
         
@@ -236,10 +323,15 @@ const PrototypeView = () => {
             setMessages(prev => [...prev, tutorMsg]);
             setAgents(prev => ({ ...prev, [AgentRole.TUTOR]: 'idle' }));
 
-            // Async Agents Trigger
+            // Async Agents Trigger - Trigger ADAPTATION visualization briefly
+            const prevPhase = phase;
+            if (phase === SessionPhase.LOOP) {
+                // Simulate Adaptation Window visually during analysis
+                setPhase(SessionPhase.ADAPTATION); 
+            }
+            
             setAgents(prev => ({ ...prev, [AgentRole.ANALYST]: 'active' }));
             
-            // Construct context from all messages for comprehensive profile analysis
             const historyContext = messages.map(m => `${m.role}: ${m.text}`).join('\n') + `\nuser: ${userMsg.text}\nmodel: ${responseText}`;
             
             // Parallel execution: Telemetry & Learner Profile
@@ -261,6 +353,18 @@ const PrototypeView = () => {
             setLearnerProfile(profile);
             
             setAgents(prev => ({ ...prev, [AgentRole.ANALYST]: 'idle' }));
+            
+            // Revert phase if it was temporarily ADAPTATION, unless we are moving to Closure
+            if (manualPhaseOverride === SessionPhase.CLOSURE) {
+                setPhase(SessionPhase.REFLECTION);
+            } else if (prevPhase === SessionPhase.LOOP) {
+                setPhase(SessionPhase.LOOP);
+            } else {
+                // Keep current phase if manually set to CONSOLIDATION etc
+                 if (manualPhaseOverride === SessionPhase.CONSOLIDATION) {
+                    setPhase(SessionPhase.LOOP); // Return to loop after consolidation
+                 }
+            }
 
         } catch (error) {
             console.error("Chat error", error);
@@ -268,12 +372,27 @@ const PrototypeView = () => {
         }
     };
 
-    if (!started) {
+    const triggerConsolidation = () => {
+        setPhase(SessionPhase.CONSOLIDATION);
+        setInput(""); // clear input just in case
+        handleSend(SessionPhase.CONSOLIDATION);
+    };
+
+    const triggerClosure = async () => {
+        setPhase(SessionPhase.CLOSURE);
+        await handleSend(SessionPhase.CLOSURE);
+        // The handleSend will flip it to REFLECTION after response
+    };
+
+    if (phase === SessionPhase.PRIMING) {
         return (
             <div className="h-[calc(100vh-4rem)] flex items-center justify-center pt-16 px-6">
                 <div className="w-full max-w-lg bg-slate-900 border border-slate-800 p-8 rounded-2xl shadow-2xl">
                     <div className="w-16 h-16 bg-blue-500/10 rounded-xl flex items-center justify-center mb-6 mx-auto border border-blue-500/20">
                         <Cpu className="w-8 h-8 text-blue-400" />
+                    </div>
+                    <div className="flex justify-center mb-4">
+                         <span className="px-3 py-1 bg-slate-800 text-slate-400 text-xs font-bold uppercase tracking-wider rounded-full border border-slate-700">Phase: {SessionPhase.PRIMING}</span>
                     </div>
                     <h2 className="text-2xl font-bold text-white text-center mb-2">Initialize Tutor Session</h2>
                     <p className="text-slate-400 text-center mb-8 text-sm">
@@ -305,11 +424,66 @@ const PrototypeView = () => {
         );
     }
 
+    if (phase === SessionPhase.REFLECTION) {
+        return (
+            <div className="pt-24 pb-12 px-6 max-w-6xl mx-auto h-screen overflow-y-auto">
+                 <div className="text-center mb-12">
+                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 mb-6">
+                        <Flag className="w-8 h-8 text-emerald-400" />
+                    </div>
+                    <h2 className="text-3xl font-bold text-white mb-2">Session Complete</h2>
+                    <p className="text-slate-400">Post-session reflection and performance analysis</p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                        <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
+                            <Activity className="w-5 h-5 text-blue-400" /> Session Telemetry
+                        </h3>
+                        <div className="h-64 w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={telemetry}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                                    <XAxis dataKey="timestamp" />
+                                    <YAxis domain={[0, 100]} />
+                                    <Tooltip 
+                                        contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b' }} 
+                                        itemStyle={{ color: '#e2e8f0' }}
+                                    />
+                                    <Line type="monotone" dataKey="understanding" stroke="#3b82f6" strokeWidth={2} />
+                                    <Line type="monotone" dataKey="engagement" stroke="#10b981" strokeWidth={2} />
+                                </LineChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </div>
+                    
+                    <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                         <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
+                            <User className="w-5 h-5 text-emerald-400" /> Final Learner Profile
+                        </h3>
+                        <LearnerProfileCard profile={learnerProfile} />
+                    </div>
+                </div>
+
+                 <div className="flex justify-center">
+                    <button 
+                        onClick={() => window.location.reload()}
+                        className="flex items-center gap-2 px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-lg transition-colors border border-slate-700"
+                    >
+                        <RotateCcw className="w-4 h-4" /> Start New Session
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="pt-16 h-screen flex flex-col md:flex-row overflow-hidden bg-slate-950">
             {/* Left: Chat Interface */}
-            <div className="flex-1 flex flex-col h-full border-r border-slate-800">
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 flex flex-col h-full border-r border-slate-800 relative">
+                <PhaseIndicator currentPhase={phase} />
+                
+                <div className="flex-1 overflow-y-auto p-6 space-y-6 pb-24">
                     {messages.map((msg) => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             <div className={`max-w-[80%] rounded-2xl px-5 py-4 ${
@@ -329,7 +503,25 @@ const PrototypeView = () => {
                     ))}
                     <div ref={messagesEndRef} />
                 </div>
-                <div className="p-4 bg-slate-900/50 border-t border-slate-800">
+                
+                {/* Chat Controls */}
+                <div className="p-4 bg-slate-900/50 border-t border-slate-800 absolute bottom-0 left-0 right-0 backdrop-blur-sm">
+                    {/* Meta Controls */}
+                    <div className="flex gap-2 mb-3 justify-center">
+                        <button 
+                            onClick={triggerConsolidation}
+                            className="text-xs flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-full text-slate-300 transition-colors"
+                        >
+                            <BrainCircuit className="w-3 h-3" /> Consolidate Knowledge
+                        </button>
+                         <button 
+                            onClick={triggerClosure}
+                            className="text-xs flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-full text-slate-300 transition-colors"
+                        >
+                            <Flag className="w-3 h-3" /> End Session
+                        </button>
+                    </div>
+
                     <div className="flex gap-2">
                         <input
                             type="text"
@@ -340,7 +532,7 @@ const PrototypeView = () => {
                             className="flex-1 bg-slate-950 border border-slate-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                         />
                         <button
-                            onClick={handleSend}
+                            onClick={() => handleSend()}
                             disabled={!input.trim()}
                             className="bg-blue-600 hover:bg-blue-500 text-white px-4 rounded-lg transition-colors disabled:opacity-50"
                         >
