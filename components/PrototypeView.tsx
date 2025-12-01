@@ -313,10 +313,13 @@ const PrototypeView = () => {
     return (
         <div className="pt-16 h-screen flex flex-col md:flex-row overflow-hidden bg-slate-950">
             {/* Left: Chat Interface */}
-            <div className="flex-1 flex flex-col h-full border-r border-slate-800/50 relative bg-[url('https://grainy-gradients.vercel.app/noise.svg')] bg-opacity-20">
+            <div className="flex-1 flex flex-col h-full border-r border-slate-800/50 relative">
+                {/* Noise overlay */}
+                <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] pointer-events-none select-none"></div>
+
                 <PhaseIndicator currentPhase={phase} />
                 
-                <div className="flex-1 overflow-y-auto p-8 space-y-8 pb-32">
+                <div className="flex-1 overflow-y-auto p-8 space-y-8 pb-32 relative z-10">
                     {messages.map((msg) => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             {msg.isThought ? (
